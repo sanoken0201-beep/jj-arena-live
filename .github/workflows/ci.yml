@@ -81,6 +81,9 @@ jobs:
       - name: Verify production release gate isolation contract
         run: python smoke_test_production_release_gate.py
 
+      - name: Verify gateway WebSocket termination and relay cleanup
+        run: python smoke_test_gateway_ws_relay.py
+
       - name: Verify resilience error retention
         run: python smoke_test_resilience_retention.py
 
