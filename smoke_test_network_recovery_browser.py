@@ -8,9 +8,11 @@ that a WebSocket loss, HTTP fallback, and authoritative recovery use in
 production. Both desktop and mobile viewports are covered.
 """
 
+import json
 import shutil
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -30,6 +32,11 @@ NETWORK_HOOKS = r'''
     events(){
       return jjV6Telemetry.queue.map(x=>({event:x.event,detail:x.detail}));
     },
+    startTransport(){connectTable(currentTableId)},
+    stopTransport(){jjRingStop()},
+    socketReady(){return tableWS?.readyState===WebSocket.OPEN},
+    stateReceived(){return !!jjRingRecovery?.wsReady},
+    polling(){return !!tablePoll},
     fresh(){return !!jjV2Connection.fresh},
     mode(){return String(jjV2Connection.mode||'')},
     disconnect(){
@@ -52,6 +59,80 @@ NETWORK_HOOKS = r'''
     },
   };
 '''
+
+
+
+def transport_cycle(browser, root, width, height):
+    """Exercise the real browser WebSocket callbacks and fetch fallback.
+
+    Playwright intercepts transport at the browser boundary; no production
+    accounts, server writes or external network are involved.
+    """
+    page = browser.new_page(viewport={"width": width, "height": height})
+    sockets, pending, errors = [], [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    snapshot = state(check=True, waiting=False, players=2)
+
+    def http_route(route):
+        path = urlsplit(route.request.url).path
+        if path == "/api/tables/jj-table-a":
+            pending.append(route)
+        elif path.startswith("/api/"):
+            route.fulfill(json={})
+        else:
+            file = root / ("index.html" if path == "/" else path.lstrip("/"))
+            if file.is_file():
+                route.fulfill(path=str(file))
+            else:
+                route.fulfill(status=404, body="not found")
+
+    def await_count(items, count):
+        for _ in range(100):
+            if len(items) >= count:
+                return
+            page.wait_for_timeout(50)
+        raise AssertionError(f"expected {count} transport events, got {len(items)}")
+
+    try:
+        page.route("http://jj-recovery.test/**", http_route)
+        page.route_web_socket("ws://jj-recovery.test/ws/tables/jj-table-a", sockets.append)
+        page.goto("http://jj-recovery.test/")
+        page.wait_for_function("!!window.JJ_NETWORK_RECOVERY")
+        page.evaluate("s=>JJ_TEST.setState(s)", snapshot)
+        page.evaluate("JJ_NETWORK_RECOVERY.startTransport()")
+        await_count(sockets, 1)
+        sockets[0].send(json.dumps({"type": "state", "state": snapshot, "messages": []}))
+        page.wait_for_function("JJ_NETWORK_RECOVERY.stateReceived()")
+        check = page.locator('#actionBar [data-action="check"]')
+        assert check.is_enabled(), "initial socket state did not enable legal action"
+        before = len(pending)
+
+        sockets[0].close(code=1011, reason="test transport interruption")
+        page.wait_for_function("!JJ_NETWORK_RECOVERY.fresh()")
+        assert check.is_disabled(), "stale action remained enabled"
+        await_count(pending, before + 1)
+        await_count(sockets, 2)
+        page.wait_for_function("JJ_NETWORK_RECOVERY.socketReady()")
+        assert not page.evaluate("JJ_NETWORK_RECOVERY.stateReceived()")
+        assert page.evaluate("JJ_NETWORK_RECOVERY.polling()"), "handshake stopped fallback"
+        assert check.is_disabled(), "handshake alone enabled stale action"
+
+        # A successful HTTP read may safely restore controls before WS state.
+        pending[before].fulfill(json={"state": snapshot, "messages": []})
+        page.wait_for_function("JJ_NETWORK_RECOVERY.fresh()")
+        assert check.is_enabled(), "HTTP fallback did not restore action"
+        assert page.evaluate("JJ_NETWORK_RECOVERY.polling()")
+
+        # First authoritative frame ends HTTP polling and wins over old data.
+        updated = dict(snapshot, name="JJ recovered table")
+        sockets[1].send(json.dumps({"type": "state", "state": updated, "messages": []}))
+        page.wait_for_function("JJ_NETWORK_RECOVERY.stateReceived() && !JJ_NETWORK_RECOVERY.polling()")
+        assert page.evaluate("JJ_TEST.state().name") == updated["name"]
+        assert check.is_enabled()
+        assert not errors, errors
+        page.evaluate("JJ_NETWORK_RECOVERY.stopTransport()")
+    finally:
+        page.close()
 
 
 def main() -> None:
@@ -168,6 +249,8 @@ def main() -> None:
                     failures.append(f"{width}x{height}: horizontal overflow during recovery")
                 failures.extend(f"{width}x{height}: page error: {err}" for err in errors)
                 page.close()
+            for width, height in ((1366, 768), (390, 844)):
+                transport_cycle(browser, root, width, height)
         finally:
             browser.close()
 
@@ -176,7 +259,7 @@ def main() -> None:
         for item in failures:
             print("ISSUE", item)
         raise SystemExit(1)
-    print("JJ_NETWORK_RECOVERY_BROWSER_OK desktop=1 mobile=1 cycles=2")
+    print("JJ_NETWORK_RECOVERY_BROWSER_OK desktop=1 mobile=1 cycles=2 transport_cycles=2")
 
 
 if __name__ == "__main__":
