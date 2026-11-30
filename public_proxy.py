@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import time
 from urllib.parse import urlsplit
@@ -9,12 +10,15 @@ import httpx
 import websockets
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
+from starlette.websockets import WebSocketState
 
 from public_proxy_security import _browser_http_allowed, _browser_websocket_allowed
 
 UPSTREAM = os.environ.get("JJ_UPSTREAM_URL", "https://jj-arena-live.onrender.com").rstrip("/")
 UPSTREAM_WS = ("wss://" if UPSTREAM.startswith("https://") else "ws://") + urlsplit(UPSTREAM).netloc
 UPSTREAM_ORIGIN = UPSTREAM
+
+_LOG = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="JJ Arena Public Gateway", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -203,17 +207,41 @@ async def proxy_websocket(client_ws: WebSocket, path: str):
                     else:
                         await client_ws.send_text(msg)
 
-            _, pending = await asyncio.wait(
-                [asyncio.create_task(client_to_upstream()), asyncio.create_task(upstream_to_client())],
-                return_when=asyncio.FIRST_COMPLETED,
-            )
-            for task in pending:
-                task.cancel()
-            await asyncio.gather(*pending, return_exceptions=True)
-    except (WebSocketDisconnect, websockets.ConnectionClosed):
+            tasks = {
+                asyncio.create_task(client_to_upstream()),
+                asyncio.create_task(upstream_to_client()),
+            }
+            try:
+                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                # Retrieve completed exceptions, including abnormal upstream
+                # closure. The old relay silently discarded these exceptions.
+                for task in done:
+                    task.result()
+            finally:
+                for task in tasks:
+                    if not task.done():
+                        task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+            await _close_browser_ws(client_ws, upstream_ws.close_code or 1000)
+    except WebSocketDisconnect:
         pass
+    except websockets.ConnectionClosed as exc:
+        code = exc.rcvd.code if exc.rcvd else 1011
+        await _close_browser_ws(client_ws, code)
+    except Exception as exc:
+        _LOG.warning("gateway_ws_relay_failure type=%s", type(exc).__name__)
+        await _close_browser_ws(client_ws, 1011)
+
+
+async def _close_browser_ws(client_ws: WebSocket, code: int) -> None:
+    # Reserved / synthetic status codes cannot be transmitted on the wire.
+    if code not in {1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014} and not 3000 <= code <= 4999:
+        code = 1011
+    if (client_ws.client_state != WebSocketState.CONNECTED
+            or client_ws.application_state != WebSocketState.CONNECTED):
+        return
+    try:
+        await asyncio.wait_for(client_ws.close(code=code), timeout=2.0)
     except Exception:
-        try:
-            await client_ws.close(code=1011)
-        except Exception:
-            pass
+        # The browser may have vanished between the state check and close.
+        pass
