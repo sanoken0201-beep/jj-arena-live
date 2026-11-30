@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -18,7 +20,23 @@ def run() -> None:
 
         import app
 
-        with TestClient(app.app, base_url="https://testserver") as client:
+        # Model a pool with one available slot per login worker: a nested
+        # checkout in the same worker is a deadlock risk under contention.
+        original_connect = app.db.connect
+        held = threading.local()
+
+        @contextmanager
+        def checked_connect():
+            assert not getattr(held, "active", False), "nested DB checkout in login worker"
+            held.active = True
+            try:
+                with original_connect() as con:
+                    yield con
+            finally:
+                held.active = False
+
+        from unittest.mock import patch
+        with TestClient(app.app, base_url="https://testserver") as client, patch.object(app.db, "connect", checked_connect):
             def login(name: str, pin: str = "123456"):
                 return client.post("/api/auth/pin-login", json={"name": name, "pin": pin})
 
