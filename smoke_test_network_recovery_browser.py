@@ -95,7 +95,7 @@ def transport_cycle(browser, root, width, height):
 
     try:
         page.route("http://jj-recovery.test/**", http_route)
-        page.route_web_socket("ws://jj-recovery.test/ws/tables/jj-table-a", sockets.append)
+        page.route_web_socket("ws://jj-recovery.test/ws/tables/jj-table-a", lambda socket: sockets.append(socket))
         page.goto("http://jj-recovery.test/")
         page.wait_for_function("!!window.JJ_NETWORK_RECOVERY")
         page.evaluate("s=>JJ_TEST.setState(s)", snapshot)
