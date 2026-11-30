@@ -125,8 +125,12 @@ def install(app, server, db, admin_console):
     original_pin = pin_route.dependant.call
 
     def guarded_pin(payload, response, request):
+        # Name resolution itself checks out a database connection. Resolve
+        # before acquiring the ban-check connection so concurrent logins
+        # cannot each hold a pool slot while waiting for a second slot.
+        name = server.normalize_login_name(payload.name)
         with db.connect() as con:
-            if _active_name(con, server.normalize_login_name(payload.name)):
+            if _active_name(con, name):
                 raise HTTPException(403, "このアカウントは永久利用禁止です")
         return original_pin(payload=payload, response=response, request=request)
 
