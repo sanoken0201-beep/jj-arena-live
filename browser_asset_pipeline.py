@@ -26,7 +26,9 @@ from ranking_read_optimization import apply_to_build as apply_ranking_reads
 from hand_result_trends_ui import apply_to_build as apply_hand_result_trends
 from ring_connection_recovery import apply_to_build as apply_ring_connection_recovery
 
-PIPELINE_VERSION = 11
+from club_tournaments_ui import apply_to_build as apply_club_tournaments
+
+PIPELINE_VERSION = 12
 POST_BUILD_STAGES = (
     ("oop_check_freshness", apply_oop_check_freshness),
     ("poker_control_safety", apply_poker_control_safety),
@@ -40,6 +42,7 @@ POST_BUILD_STAGES = (
     ("ranking_read_optimization", apply_ranking_reads),
     ("hand_result_trends", apply_hand_result_trends),
     ("ring_connection_recovery", apply_ring_connection_recovery),
+    ("club_tournaments", apply_club_tournaments),
 )
 
 

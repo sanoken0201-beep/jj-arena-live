@@ -30,6 +30,7 @@ TEST_SUITES: dict[str, tuple[str, ...]] = {
         "smoke_test_point_economy.py",
         "smoke_test_scoped_points.py",
         "smoke_test_season_management.py",
+        "smoke_test_club_tournaments.py",
         "smoke_test_season_rollover.py",
         "smoke_test_online_rate_snapshot.py",
         "smoke_test_admin_point_safety.py",
@@ -163,6 +164,7 @@ PRODUCTION_RELEASE_SELECTION: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("points_integrity", (
         "smoke_test_point_economy.py",
         "smoke_test_season_management.py",
+        "smoke_test_club_tournaments.py",
         "smoke_test_season_rollover.py",
         "smoke_test_online_rate_snapshot.py",
         "smoke_test_account_delete_points.py",

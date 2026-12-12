@@ -50,6 +50,7 @@ def main() -> None:
             "smoke_test_point_ledger_precision.py",
             "smoke_test_point_economy.py",
             "smoke_test_season_management.py",
+            "smoke_test_club_tournaments.py",
             "smoke_test_season_rollover.py",
             "smoke_test_online_rate_snapshot.py",
             "smoke_test_account_delete_points.py",
@@ -126,7 +127,7 @@ def main() -> None:
             assert runtime_browser_marker in js
             assert telemetry_followup_marker in js
             manifest = served_assets.validate_built_assets(root)
-            assert manifest.get("pipeline_version") == 11
+            assert manifest.get("pipeline_version") == 12
             assert manifest.get("pipeline_stages") == [
                 "oop_check_freshness",
                 "poker_control_safety",
@@ -138,6 +139,7 @@ def main() -> None:
                 "ranking_read_optimization",
                 "hand_result_trends",
                 "ring_connection_recovery",
+                "club_tournaments",
                 "content_addressed_browser_cache",
             ]
             assert manifest.get("browser_output_contract") == "canonical-prebuilt-v1"
