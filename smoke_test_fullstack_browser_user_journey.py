@@ -239,6 +239,18 @@ def build_test_app():
     def root():
         return HTMLResponse(injected_index(production))
 
+    # Test-only administrator pages. Never registered in production.
+    from smoke_test_club_admin_browser import LOGIN, DRIVER as ADMIN_DRIVER
+
+    @wrapper.get("/__test_admin_login", include_in_schema=False)
+    def fixture_admin_login():
+        return HTMLResponse(LOGIN)
+
+    @wrapper.get("/__test_admin_archive", include_in_schema=False)
+    def fixture_admin_archive():
+        html = (ROOT / "admin_static/index.html").read_text(encoding="utf-8")
+        return HTMLResponse(html.replace("</body>", ADMIN_DRIVER + "</body>"))
+
     wrapper.mount("/", production.app)
     return wrapper
 

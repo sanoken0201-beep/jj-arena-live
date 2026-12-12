@@ -58,3 +58,6 @@ jobs:
             echo "=== full-stack browser journey round ${round} ==="
             python smoke_test_fullstack_browser_user_journey_isolated_retry.py
           done
+
+      - name: Verify club tournament administrator browser CRUD
+        run: python smoke_test_club_admin_browser.py
