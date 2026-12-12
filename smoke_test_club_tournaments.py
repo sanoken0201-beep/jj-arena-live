@@ -51,6 +51,12 @@ def run():
             assert page.text.index("admin_club_tournaments.js") < page.text.index("/admin-static/admin.js")
             assert admin.get("/admin-static/admin_club_tournaments.js").status_code == 200
             assert admin.get("/admin-static/admin_club_tournaments.css").status_code == 200
+            user_html = member.get("/")
+            assert user_html.status_code == 200
+            assert user_html.text.count('data-view="clubTournaments"') == 1
+            assert 'id="clubTournamentsView"' in user_html.text
+            assert 'id="jjClubRankingTab"' in user_html.text
+            assert 'JJ_CLUB_TOURNAMENTS_UI_V1' in app._patched_app_js()
             assert anon.get(public).status_code == 401
             assert member.get(endpoint).status_code == 403
             assert member.post(endpoint, json=payload).status_code == 403

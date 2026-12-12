@@ -90,6 +90,22 @@ DRIVER = r'''
     await waitFor(() => document.getElementById('rankBody').textContent.includes('ブラウザユーザー'), 'ranking row');
     checks.rankingAfterQuiz = document.getElementById('rankBody').textContent.includes(quizAward);
 
+    await go('clubTournaments');
+    await waitFor(() => document.getElementById('jjClubList').textContent.includes('JJ Fixture Tournament'), 'club tournament archive');
+    document.querySelector('#jjClubList button').click();
+    await waitFor(() => document.getElementById('jjClubDetailBody').textContent.includes('2,500'), 'club tournament detail');
+    checks.clubTournamentDetail = document.getElementById('jjClubDetailBody').textContent.includes('500 pt');
+    document.getElementById('jjClubBack').click();
+    await waitFor(() => document.getElementById('jjClubList').textContent.includes('JJ Fixture Tournament'), 'club tournament back');
+    document.getElementById('jjClubRankingTab').click();
+    await waitFor(() => document.getElementById('jjClubRanking').textContent.includes('2,500'), 'club prize ranking');
+    checks.clubPrizeRanking = !document.getElementById('jjClubRanking').hidden;
+    const seasonSelect = document.getElementById('jjClubSeason');
+    seasonSelect.value='summer';seasonSelect.dispatchEvent(new Event('change',{bubbles:true}));
+    await waitFor(() => document.getElementById('jjClubRanking').textContent.includes('入賞記録はありません'), 'club season filter');
+    checks.clubSeasonFilter = true;
+    checks.clubTournamentContained = document.documentElement.scrollWidth <= innerWidth + 2;
+
     checks.retiredDiscussionAbsent = !document.querySelector('.sidebar .nav[data-view="discussion"]');
 
     await go('tables');
@@ -182,7 +198,22 @@ def build_test_app():
     import admin_copy_patch
 
     admin_copy_patch.apply = lambda _path: None
+    # This harness always uses a temporary SQLite database; never seed a live DB.
+    if os.getenv("DATABASE_URL") or not os.getenv("JJ_DB_PATH"):
+        raise RuntimeError("browser fixture requires an isolated SQLite database")
+    os.environ["JJ_ADMIN_NAME"] = "ブラウザカンリ"
+    os.environ["JJ_ADMIN_PIN"] = "654321"
     import app as production
+
+    with production.db.connect() as con:
+        uid = con.execute("SELECT id FROM users WHERE role='admin'").fetchone()["id"]
+        now = production.db.utcnow()
+        con.execute("""INSERT INTO club_tournaments
+            (id,name,event_date,reentry_fee_minor,player_count,entry_count,created_by,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?)""", ("fixture-tournament","JJ Fixture Tournament","2026-12-12",50000,10,13,uid,now,now))
+        con.execute("""INSERT INTO club_tournament_results
+            (tournament_id,user_id,finish_position,prize_minor) VALUES (?,?,?,?)""",
+            ("fixture-tournament",uid,1,250000))
 
     # Keep learning content deterministic and offline. The endpoint itself and
     # all production auth/routing still run normally.
