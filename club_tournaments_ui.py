@@ -32,7 +32,7 @@ VIEW = '''
 JS = r'''
   // JJ_CLUB_TOURNAMENTS_UI_V1: authenticated, on-demand archive reads only.
   titles.clubTournaments=['CLUB TOURNAMENTS','学内トーナメント'];
-  const jjClubState={seq:0,tab:'events',offset:0,limit:20,hasNext:false,season:'all',detailId:null,bound:false};
+  const jjClubState={seq:0,seasonsReady:false,tab:'events',offset:0,limit:20,hasNext:false,season:'all',detailId:null,bound:false};
   const jjClubFmt=value=>Number(value).toLocaleString('ja-JP',{maximumFractionDigits:2});
   function jjClubNode(tag,text,cls){
     const el=document.createElement(tag);
@@ -45,8 +45,8 @@ JS = r'''
   }
   function jjClubStatus(text){$('#jjClubStatus').textContent=text;}
   function jjClubContext(){
-    const seq=++jjClubState.seq,uid=me?.id;
-    return ()=>seq===jjClubState.seq&&uid!=null&&me?.id===uid&&currentView==='clubTournaments';
+    const seq=++jjClubState.seq,uid=me?.id,nav=jjReadNavigation;
+    return ()=>seq===jjClubState.seq&&uid!=null&&me?.id===uid&&nav===jjReadNavigation&&currentView==='clubTournaments';
   }
   function jjClubShow(tab){
     jjClubState.tab=tab;
@@ -123,7 +123,7 @@ JS = r'''
     jjClubStatus('読み込み中...');
     jjClubClear();
     try{
-      if(seasons){
+      if(seasons||!jjClubState.seasonsReady){
         const data=await api('/seasons',{cache:'no-store'});
         if(!valid())return;
         const select=$('#jjClubSeason');
@@ -131,6 +131,7 @@ JS = r'''
         for(const row of data)select.add(new Option(row.name,row.season_id));
         if(![...select.options].some(o=>o.value===jjClubState.season))jjClubState.season='all';
         select.value=jjClubState.season;
+        jjClubState.seasonsReady=true;
       }
       const query=jjClubQuery();
       if(tab==='ranking'){
@@ -164,7 +165,7 @@ JS = r'''
     $('#jjClubNext').addEventListener('click',()=>{if(jjClubState.hasNext){jjClubState.offset+=jjClubState.limit;jjClubLoad();}});
   }
   function jjClubEnter(){
-    jjClubBind();jjClubState.offset=0;jjClubState.detailId=null;jjClubState.season='all';
+    jjClubBind();jjClubState.offset=0;jjClubState.detailId=null;jjClubState.season='all';jjClubState.seasonsReady=false;
     jjClubShow('events');return jjClubLoad({seasons:true});
   }
 '''

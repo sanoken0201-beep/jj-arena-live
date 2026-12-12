@@ -155,7 +155,7 @@
     finally { busy=false;controls(); if(editing) field('name').focus(); }
   }
   async function removeTournament(item) {
-    if(busy || loading || !discardAllowed()) return;
+    if(busy || loading || (editing?.id===item.id && !discardAllowed())) return;
     if(!confirm('「'+item.name+'」の閲覧用記録を削除しますか？ ポイント残高は変更されません。')) return;
     busy=true;controls();listStatus('削除中...');
     let committed=false;
