@@ -1,0 +1,16 @@
+/* Scoped in-person tournament archive layout. */
+#clubTournamentsView .club-tournament-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+#clubTournamentsView .club-tournament-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#clubTournamentsView input,#clubTournamentsView select{width:100%;min-width:0}
+#clubTournamentsView .club-tournament-result{display:grid;grid-template-columns:minmax(0,.55fr) minmax(0,1.7fr) minmax(0,1fr) auto;gap:8px;align-items:end;border-top:1px solid var(--line);padding:12px 0}
+#clubTournamentsView .club-tournament-summary,#clubTournamentsView .club-tournament-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+#clubTournamentsView .club-tournament-summary{padding:12px;background:var(--green-soft);border-radius:10px}
+#clubTournamentsView .club-tournament-item{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#clubTournamentsView .club-tournament-item h4{margin:0 0 5px}
+#clubTournamentsView .club-tournament-item p{margin:4px 0 10px;color:var(--muted)}
+#clubTournamentsView .club-tournament-actions{display:flex;gap:8px;flex-wrap:wrap}
+#clubTournamentsView .club-tournament-pager{margin-top:12px}
+#clubTournamentsView [hidden]{display:none!important}
+#clubTournamentsView button{min-height:40px}
+@media(max-width:1050px){#clubTournamentsView .club-tournament-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){#clubTournamentsView .club-tournament-fields{grid-template-columns:minmax(0,1fr)}#clubTournamentsView .club-tournament-result{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#clubTournamentsView .club-tournament-result label:nth-child(2){grid-column:1/-1;grid-row:1}#clubTournamentsView .club-tournament-result button{grid-column:1/-1}#clubTournamentsView input,#clubTournamentsView select{font-size:16px}}

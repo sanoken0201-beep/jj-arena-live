@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/admin-static/ops_dashboard.css?v=127">
 <link rel="stylesheet" href="/admin-static/ux_telemetry.css?v=127">
 <link rel="stylesheet" href="/admin-static/admin_point_economy.css?v=1">
+<link rel="stylesheet" href="/admin-static/admin_club_tournaments.css?v=1">
 </head>
 <body>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -24,6 +25,7 @@
         <button class="nav" data-view="points"><span>↕</span>ポイント</button>
         <button class="nav" data-view="economy"><span>▥</span>ポイント分析</button>
         <button class="nav" data-view="sitngo"><span>♠</span>Sit&amp;Go</button>
+        <button class="nav" data-view="clubTournaments"><span>♜</span>学内トーナメント</button>
         <button class="nav" data-view="seasons"><span>◷</span>シーズン</button>
         <button class="nav" data-view="settings"><span>⚙</span>制度設定</button>
         <button class="nav" data-view="audit"><span>◫</span>監査ログ</button>
@@ -33,7 +35,7 @@
 
     <main class="main">
       <header class="topbar"><div><div class="eyebrow">OPERATIONS</div><h1 id="pageTitle">管理概要</h1></div><div class="admin-chip"><small>ADMIN</small><strong id="adminName">—</strong></div></header>
-      <nav class="mobile-nav" aria-label="管理メニュー"><button class="active" data-view="dashboard">概要</button><button data-view="users">アカウント</button><button data-view="points">ポイント</button><button data-view="economy">ポイント分析</button><button data-view="sitngo">Sit&amp;Go</button><button data-view="seasons">シーズン</button><button data-view="settings">設定</button><button data-view="audit">監査</button></nav>
+      <nav class="mobile-nav" aria-label="管理メニュー"><button class="active" data-view="dashboard">概要</button><button data-view="users">アカウント</button><button data-view="points">ポイント</button><button data-view="economy">ポイント分析</button><button data-view="sitngo">Sit&amp;Go</button><button data-view="clubTournaments">学内トーナメント</button><button data-view="seasons">シーズン</button><button data-view="settings">設定</button><button data-view="audit">監査</button></nav>
 
       <section id="dashboardView" class="view active">
         <div class="hero"><div><div class="eyebrow">CONTROL CENTER</div><h2>運営の数字と異常を、<br>一画面で確認。</h2><p>登録アカウント、公式ポイントの付与・回収、制度設定、操作履歴を一元管理します。</p></div><div class="hero-status"><span>SEASON</span><strong id="seasonLabel">読込中</strong><small>公式ポイント管理</small></div></div>
@@ -94,6 +96,36 @@
         <article class="panel sng-telemetry-panel"><div class="panel-head"><div><div class="eyebrow">RUNTIME SAFETY</div><h3>直近7日間のSit&amp;Go安全イベント</h3><p>個人・大会・ハンドを特定する情報は保存せず、日次の件数だけを集計します。</p></div><button id="sngRefreshTelemetry" class="text-btn" type="button">更新</button></div><div id="sngRuntimeAlert" class="sng-runtime-alert" aria-live="assertive"></div><div id="sngTelemetry" class="sng-telemetry"><div class="empty-state">読込中...</div></div></article>
       </section>
 
+      <section id="clubTournamentsView" class="view">
+        <div class="section-head"><div><div class="eyebrow">CLUB TOURNAMENTS</div><h2>学内トーナメント</h2><p>終了した大会の結果を記録します。既存のポイント付与は従来どおり行ってください。ここでの登録・編集・削除はポイント残高に反映されません。</p></div></div>
+        <div class="club-tournament-grid">
+          <article class="panel">
+            <div class="panel-head"><h3 id="clubTournamentFormTitle">大会結果を登録</h3><button id="clubTournamentCancel" class="soft" type="button" hidden>新規登録に戻る</button></div>
+            <form id="clubTournamentForm" class="form-stack">
+              <label>大会名<input name="name" maxlength="100" placeholder="例：Winter Tournament #04" required></label>
+              <div class="club-tournament-fields">
+                <label>開催日<input name="event_date" type="date" required></label>
+                <label>リエントリー費用（pt）<input name="reentry_fee" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" required></label>
+                <label>参加人数<input name="player_count" type="number" min="1" max="10000" step="1" inputmode="numeric" required></label>
+                <label>総エントリー数<input name="entry_count" type="number" min="1" max="100000" step="1" inputmode="numeric" required></label>
+              </div>
+              <div class="panel-head"><h3>入賞結果</h3><button id="clubTournamentAdd" class="soft" type="button" disabled>＋ 入賞者を追加</button></div>
+              <p class="field-note">既に付与したプライズのみ入力してください。入賞者がいない場合は空のまま登録できます。</p>
+              <div id="clubTournamentRows"></div>
+              <div class="club-tournament-summary"><span>総リエントリー数 <b id="clubTournamentReentries">—</b></span><span>総プライズ <b id="clubTournamentTotal">0 pt</b></span></div>
+              <p id="clubTournamentFormStatus" class="field-note" role="status" aria-live="polite"></p>
+              <button id="clubTournamentSave" class="primary full" type="submit" disabled>大会結果を登録</button>
+            </form>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><h3>登録済み大会</h3><button id="clubTournamentRefresh" class="soft" type="button">更新</button></div>
+            <p id="clubTournamentListStatus" class="field-note" role="status" aria-live="polite">画面を開くと読み込みます。</p>
+            <div id="clubTournamentList" class="club-tournament-list"></div>
+            <div class="club-tournament-pager"><button id="clubTournamentPrev" type="button" class="soft" disabled>前へ</button><span id="clubTournamentPage"></span><button id="clubTournamentNext" type="button" class="soft" disabled>次へ</button></div>
+          </article>
+        </div>
+      </section>
+
       <section id="seasonsView" class="view">
         <div class="section-head"><div><div class="eyebrow">SEASON ARCHIVE</div><h2>シーズン管理</h2><p>名称の変更と、次期シーズンの予定作成ができます。既存のランキング・ポイント履歴は削除しません。</p></div></div>
         <div class="settings-grid">
@@ -127,7 +159,8 @@
 
   <dialog id="userDialog"><button class="dialog-close" id="closeUserDialog" aria-label="閉じる">×</button><div id="userDialogBody"></div></dialog>
   <script src="/admin-static/admin_point_requests.js?v=1"></script>
-  <script src="/admin-static/admin.js?v=131-point-economy"></script>
+  <script src="/admin-static/admin_club_tournaments.js?v=1"></script>
+  <script src="/admin-static/admin.js?v=132-club-tournaments"></script>
   <script src="/admin-static/admin_point_economy.js?v=2"></script>
   <script src="/admin-static/admin_delete.js?v=127"></script>
   <script src="/admin-static/admin_ban.js?v=1"></script>

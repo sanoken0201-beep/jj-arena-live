@@ -44,6 +44,13 @@ def run():
             payload = {"name":"JJ Test","event_date":"2026-12-12","reentry_fee":"500.25",
                        "player_count":10,"entry_count":13,
                        "results":[{"user_id":uid,"finish_position":1,"prize":"2500.75"}]}
+            page = admin.get("/admin")
+            assert page.status_code == 200
+            assert 'id="clubTournamentForm"' in page.text
+            assert page.text.count('data-view="clubTournaments"') == 2
+            assert page.text.index("admin_club_tournaments.js") < page.text.index("/admin-static/admin.js")
+            assert admin.get("/admin-static/admin_club_tournaments.js").status_code == 200
+            assert admin.get("/admin-static/admin_club_tournaments.css").status_code == 200
             assert anon.get(public).status_code == 401
             assert member.get(endpoint).status_code == 403
             assert member.post(endpoint, json=payload).status_code == 403

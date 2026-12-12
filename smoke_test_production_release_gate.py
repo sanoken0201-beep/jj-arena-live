@@ -50,6 +50,7 @@ def main() -> None:
             "smoke_test_point_ledger_precision.py",
             "smoke_test_point_economy.py",
             "smoke_test_season_management.py",
+            "smoke_test_club_tournaments.py",
             "smoke_test_season_rollover.py",
             "smoke_test_online_rate_snapshot.py",
             "smoke_test_account_delete_points.py",
