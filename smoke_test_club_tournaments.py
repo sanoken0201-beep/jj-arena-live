@@ -84,10 +84,12 @@ def run():
             assert admin.get("/admin-static/admin_club_tournaments.css").status_code == 200
             user_html = member.get("/")
             assert user_html.status_code == 200
-            assert user_html.text.count('data-view="clubTournaments"') == 1
-            assert 'id="clubTournamentsView"' in user_html.text
+            assert 'data-view="clubTournaments"' not in user_html.text
+            assert 'id="jjOfficialRankingPanel"' in user_html.text
+            assert 'id="jjClubTournamentTab"' in user_html.text
+            assert '<section id="clubTournamentsView" hidden' in user_html.text
             assert 'id="jjClubRankingTab"' in user_html.text
-            assert 'JJ_CLUB_TOURNAMENTS_UI_V1' in app._patched_app_js()
+            assert 'JJ_CLUB_TOURNAMENTS_UI_V2' in app._patched_app_js()
             assert anon.get(public).status_code == 401
             assert anon.get(public+"/rankings").status_code == 401
             assert anon.post(endpoint, json=payload).status_code == 401
