@@ -2,22 +2,27 @@
 from pathlib import Path
 import hashlib
 
-MARKER = "JJ_CLUB_TOURNAMENTS_UI_V1"
+MARKER = "JJ_CLUB_TOURNAMENTS_UI_V2"
 
-NAV = '<button class="nav" data-view="clubTournaments">♜ <span>学内トーナメント</span></button>'
+RANKING_TABS = '''
+        <div class="card jj-ranking-scope" role="group" aria-label="ランキングの種類">
+          <button type="button" class="soft active" id="jjOfficialRankingTab" aria-pressed="true" aria-controls="jjOfficialRankingPanel">公式ポイント</button>
+          <button type="button" class="soft" id="jjClubTournamentTab" aria-pressed="false" aria-controls="clubTournamentsView">学内トーナメント</button>
+        </div>
+'''
 VIEW = '''
-      <section id="clubTournamentsView" class="view">
-        <div class="section-head"><div><div class="eyebrow">CLUB TOURNAMENTS</div><h3>学内トーナメント実績</h3><p>開催済み大会と付与済みプライズの記録です。公式ポイントランキングとは別集計です。</p></div></div>
+      <section id="clubTournamentsView" hidden aria-label="学内トーナメント">
+        <p class="hint jj-club-scope-note">付与済みプライズの記録です。公式ポイントランキングとは別集計です。</p>
         <div class="card jj-club-controls">
           <div class="jj-club-tabs" role="group" aria-label="表示内容">
-            <button class="soft active" id="jjClubEventsTab" type="button" aria-pressed="true">大会一覧</button>
-            <button class="soft" id="jjClubRankingTab" type="button" aria-pressed="false">獲得プライズランキング</button>
+            <button class="soft active" id="jjClubRankingTab" type="button" aria-pressed="true">獲得プライズランキング</button>
+            <button class="soft" id="jjClubEventsTab" type="button" aria-pressed="false">大会一覧</button>
           </div>
           <label>集計期間<select id="jjClubSeason"><option value="all">全期間</option></select></label>
           <button class="soft" id="jjClubRefresh" type="button">更新</button>
         </div>
         <p id="jjClubStatus" class="hint" role="status" aria-live="polite"></p>
-        <div id="jjClubEvents">
+        <div id="jjClubEvents" hidden>
           <div id="jjClubList" class="jj-club-list"></div>
           <div class="jj-club-pages" id="jjClubPages" hidden><button id="jjClubPrev" class="soft" type="button" disabled>前へ</button><span id="jjClubPage"></span><button id="jjClubNext" class="soft" type="button" disabled>次へ</button></div>
         </div>
@@ -25,14 +30,13 @@ VIEW = '''
           <button id="jjClubBack" class="soft" type="button">← 大会一覧</button>
           <div id="jjClubDetailBody"></div>
         </section>
-        <div id="jjClubRanking" class="card panel" hidden></div>
+        <div id="jjClubRanking" class="card panel"></div>
       </section>
 '''
 
 JS = r'''
-  // JJ_CLUB_TOURNAMENTS_UI_V1: authenticated, on-demand archive reads only.
-  titles.clubTournaments=['CLUB TOURNAMENTS','学内トーナメント'];
-  const jjClubState={seq:0,seasonsReady:false,tab:'events',offset:0,limit:20,hasNext:false,season:'all',detailId:null,bound:false};
+  // JJ_CLUB_TOURNAMENTS_UI_V2: authenticated, on-demand archive reads only.
+  const jjClubState={seq:0,seasonsReady:false,tab:'ranking',offset:0,limit:20,hasNext:false,season:'all',detailId:null,bound:false};
   const jjClubFmt=value=>Number(value).toLocaleString('ja-JP',{maximumFractionDigits:2});
   function jjClubNode(tag,text,cls){
     const el=document.createElement(tag);
@@ -44,9 +48,35 @@ JS = r'''
     const el=jjClubNode('button',text,'soft');el.type='button';el.addEventListener('click',action);return el;
   }
   function jjClubStatus(text){$('#jjClubStatus').textContent=text;}
+  function jjOfficialRankingActive(){
+    return currentView==='ranking'&&!$('#jjOfficialRankingPanel')?.hidden;
+  }
   function jjClubContext(){
-    const seq=++jjClubState.seq,uid=me?.id,nav=jjReadNavigation;
-    return ()=>seq===jjClubState.seq&&uid!=null&&me?.id===uid&&nav===jjReadNavigation&&currentView==='clubTournaments';
+    const seq=++jjClubState.seq,user=me,nav=jjReadNavigation;
+    return ()=>seq===jjClubState.seq&&!!user&&me===user&&nav===jjReadNavigation&&currentView==='ranking'&&!$('#clubTournamentsView').hidden;
+  }
+  function jjRankingScope(club){
+    $('#jjOfficialRankingPanel').hidden=club;
+    $('#clubTournamentsView').hidden=!club;
+    for(const [id,active] of [['jjOfficialRankingTab',!club],['jjClubTournamentTab',club]]){
+      const el=$('#'+id);el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));
+    }
+  }
+  function jjRankingEnter(){
+    jjClubBind();++jjClubState.seq;jjClubState.offset=0;jjClubState.detailId=null;
+    jjClubState.season='all';jjClubState.seasonsReady=false;
+    jjClubClear();jjClubStatus('');jjRankingScope(false);jjClubShow('ranking');
+  }
+  function jjRankingSelect(club){
+    if(!me||currentView!=='ranking'||club===!$('#clubTournamentsView').hidden)return;
+    jjInvalidateReads();++jjClubState.seq;jjRankingScope(club);
+    if(club){
+      jjClubState.offset=0;jjClubState.detailId=null;
+      jjClubShow('ranking');jjClubLoad();
+    }else{
+      jjClubClear();jjClubStatus('');
+      renderRanking(true).catch(e=>toast(e.message));
+    }
   }
   function jjClubShow(tab){
     jjClubState.tab=tab;
@@ -153,6 +183,8 @@ JS = r'''
   function jjClubOpen(id){jjClubState.detailId=id;jjClubShow('detail');jjClubLoad();$('#jjClubBack').focus();}
   function jjClubBind(){
     if(jjClubState.bound)return;jjClubState.bound=true;
+    $('#jjOfficialRankingTab').addEventListener('click',()=>jjRankingSelect(false));
+    $('#jjClubTournamentTab').addEventListener('click',()=>jjRankingSelect(true));
     $('#jjClubEventsTab').addEventListener('click',()=>{jjClubState.offset=0;jjClubShow('events');jjClubLoad();});
     $('#jjClubRankingTab').addEventListener('click',()=>{jjClubShow('ranking');jjClubLoad();});
     $('#jjClubBack').addEventListener('click',()=>{jjClubState.detailId=null;jjClubShow('events');jjClubLoad();$('#jjClubEventsTab').focus();});
@@ -164,15 +196,16 @@ JS = r'''
     $('#jjClubPrev').addEventListener('click',()=>{jjClubState.offset=Math.max(0,jjClubState.offset-jjClubState.limit);jjClubLoad();});
     $('#jjClubNext').addEventListener('click',()=>{if(jjClubState.hasNext){jjClubState.offset+=jjClubState.limit;jjClubLoad();}});
   }
-  function jjClubEnter(){
-    jjClubBind();jjClubState.offset=0;jjClubState.detailId=null;jjClubState.season='all';jjClubState.seasonsReady=false;
-    jjClubShow('events');return jjClubLoad({seasons:true});
-  }
 '''
 
 CSS = r'''
-/* JJ_CLUB_TOURNAMENTS_UI_V1 */
-#clubTournamentsView [hidden]{display:none!important}
+/* JJ_CLUB_TOURNAMENTS_UI_V2 */
+#rankingView #jjOfficialRankingPanel:not([hidden]){display:contents}
+#rankingView #jjOfficialRankingPanel[hidden],#rankingView #clubTournamentsView[hidden],#clubTournamentsView [hidden]{display:none!important}
+#rankingView .jj-ranking-scope{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;margin:0 0 14px}
+#rankingView .jj-ranking-scope button{min-height:44px;min-width:0;white-space:normal}
+#rankingView .jj-ranking-scope button.active{background:#284b85;color:#fff;border-color:#284b85}
+#clubTournamentsView .jj-club-scope-note{margin:0 0 12px}
 #clubTournamentsView .jj-club-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px;margin-bottom:12px}
 #clubTournamentsView .jj-club-tabs{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 280px}
 #clubTournamentsView .jj-club-tabs button.active{background:#284b85;color:white;border-color:#284b85}
@@ -197,7 +230,14 @@ CSS = r'''
   #clubTournamentsView .jj-club-tabs button{flex:1}
   #clubTournamentsView .jj-club-controls select{font-size:16px;width:100%}
   #clubTournamentsView .jj-club-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #clubTournamentsView .jj-club-table th,#clubTournamentsView .jj-club-table td{padding:10px 4px;font-size:.75rem}
+  /* The existing mobile official-ranking table collapses columns 4+, so
+     explicitly retain all tournament columns inside its nested panel. */
+  #rankingView #clubTournamentsView .jj-club-table{display:table!important;table-layout:fixed!important;width:100%!important}
+  #rankingView #clubTournamentsView .jj-club-table thead{display:table-header-group!important}
+  #rankingView #clubTournamentsView .jj-club-table tbody{display:table-row-group!important}
+  #rankingView #clubTournamentsView .jj-club-table tr{display:table-row!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+  #rankingView #clubTournamentsView .jj-club-table th,#rankingView #clubTournamentsView .jj-club-table td{display:table-cell!important;padding:10px 4px!important;font-size:.75rem!important;border-bottom:1px solid #e0d6c4!important}
+  #rankingView #clubTournamentsView .jj-club-table td:nth-child(n+4){display:table-cell!important}
   #clubTournamentsView .jj-club-table th:nth-child(2),#clubTournamentsView .jj-club-table td:nth-child(2){width:29%}
 }
 '''
@@ -210,19 +250,39 @@ def _once(source, old, new):
 
 
 def transform_index(source):
-    if 'id="clubTournamentsView"' in source:
+    if 'id="jjOfficialRankingPanel"' in source:
         return source
-    anchor = '<button class="nav" data-view="tables">'
-    source = _once(source, anchor, NAV + "\n        " + anchor)
-    anchor = '<section id="tablesView" class="view">'
-    return _once(source, anchor, VIEW + "\n      " + anchor)
+    start = '<section id="rankingView" class="view">'
+    following = '<section id="tablesView" class="view">'
+    if source.count(start) != 1 or source.count(following) != 1:
+        raise RuntimeError("ranking section anchors changed")
+    a = source.index(start) + len(start)
+    b = source.index(following, a)
+    close = source.rfind("</section>", a, b)
+    if close < a or source[close + len("</section>"):b].strip():
+        raise RuntimeError("ranking section boundary changed")
+    return (source[:a] + RANKING_TABS + '\n        <div id="jjOfficialRankingPanel">'
+            + source[a:close] + "</div>\n" + VIEW + source[close:])
 
 
 def transform_app_js(source):
     if MARKER in source:
         return source
-    source = _once(source, "async function refreshView(v){",
-                   "async function refreshView(v){if(v==='clubTournaments')return jjClubEnter();")
+    # This stage follows ranking_read_optimization. Keep the existing fetch
+    # deduplication, invalidate in-flight results at scope changes, and contain
+    # both lazily inserted official ranking sections within the official panel.
+    source = _once(source, "function switchView(v){jjInvalidateReads();",
+                   "function switchView(v){jjInvalidateReads();if(v==='ranking')jjRankingEnter();")
+    source = _once(source, "if(!me||currentView!=='ranking')return;\n    if(force)",
+                   "if(!me||!jjOfficialRankingActive())return;\n    if(force)")
+    source = _once(source, "user===me&&currentView==='ranking';",
+                   "user===me&&jjOfficialRankingActive();")
+    source = _once(source, "if(!jjRankSnapshot||currentView!=='ranking'||jjRankSnapshot.mode!==rankMode)return;",
+                   "if(!jjRankSnapshot||!jjOfficialRankingActive()||jjRankSnapshot.mode!==rankMode)return;")
+    source = _once(source, "document.getElementById('rankingView')?.prepend(status)",
+                   "document.getElementById('jjOfficialRankingPanel')?.prepend(status)")
+    source = _once(source, "const view=$('#rankingView');if(!view)return null;",
+                   "const view=$('#jjOfficialRankingPanel');if(!view)return null;")
     return _once(source, "\n  init();", "\n" + JS + "\n  init();")
 
 

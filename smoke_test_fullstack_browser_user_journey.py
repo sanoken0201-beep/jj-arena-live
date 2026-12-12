@@ -90,7 +90,15 @@ DRIVER = r'''
     await waitFor(() => document.getElementById('rankBody').textContent.includes('ブラウザユーザー'), 'ranking row');
     checks.rankingAfterQuiz = document.getElementById('rankBody').textContent.includes(quizAward);
 
-    await go('clubTournaments');
+    checks.clubIntegratedNavigation = !document.querySelector('.nav[data-view="clubTournaments"]') &&
+      document.getElementById('rankingView').contains(document.getElementById('clubTournamentsView'));
+    checks.officialDefault = !document.getElementById('jjOfficialRankingPanel').hidden && document.getElementById('clubTournamentsView').hidden;
+    document.getElementById('jjClubTournamentTab').click();
+    await waitFor(() => document.getElementById('jjClubRanking').textContent.includes('2,500'), 'club default prize ranking');
+    checks.clubDefault = document.getElementById('jjOfficialRankingPanel').hidden &&
+      document.getElementById('jjClubEvents').hidden && !document.getElementById('jjClubRanking').hidden;
+    checks.clubRankingColumnsVisible = [...document.querySelectorAll('#jjClubRanking tbody td')].every(td=>getComputedStyle(td).display!=='none'&&td.getBoundingClientRect().width>0);
+    document.getElementById('jjClubEventsTab').click();
     await waitFor(() => document.getElementById('jjClubList').textContent.includes('JJ Fixture Tournament'), 'club tournament archive');
     document.querySelector('#jjClubList button').click();
     await waitFor(() => document.getElementById('jjClubDetailBody').textContent.includes('2,500'), 'club tournament detail');
@@ -105,6 +113,13 @@ DRIVER = r'''
     await waitFor(() => document.getElementById('jjClubRanking').textContent.includes('入賞記録はありません'), 'club season filter');
     checks.clubSeasonFilter = true;
     checks.clubTournamentContained = document.documentElement.scrollWidth <= innerWidth + 2;
+    document.getElementById('jjOfficialRankingTab').click();
+    await waitFor(() => !document.getElementById('jjOfficialRankingPanel').hidden && document.getElementById('rankBody').textContent.includes('ブラウザユーザー'), 'official ranking restored');
+    checks.officialSummaryContained = document.getElementById('jjOfficialRankingPanel').contains(document.getElementById('jjV1243RankingSummary'));
+    document.getElementById('jjClubTournamentTab').click();
+    await waitFor(() => document.getElementById('jjClubRanking').textContent.includes('入賞記録はありません'), 'club season retained within ranking');
+    await go('home');await go('ranking');
+    checks.rankingReentryOfficial = !document.getElementById('jjOfficialRankingPanel').hidden && document.getElementById('clubTournamentsView').hidden;
 
     checks.retiredDiscussionAbsent = !document.querySelector('.sidebar .nav[data-view="discussion"]');
 

@@ -10,11 +10,15 @@ from served_assets import build_all, validate_built_assets
 from browser_asset_pipeline import finalize_build
 
 STUB = STUB.replace('let loggedIn = false;', 'let loggedIn = true;')
-STUB = STUB.replace('window.__jjMissingRequests = [];', '''window.__rankDelay=0;window.__monthDelay=0;window.__points=10;window.__seasonName='Winter';window.__jjMissingRequests = [];''')
+STUB = STUB.replace('window.__jjMissingRequests = [];', '''window.__clubDelay=0;window.__rankDelay=0;window.__monthDelay=0;window.__points=10;window.__seasonName='Winter';window.__jjMissingRequests = [];''')
 STUB = STUB.replace('`${method} ${path}`', '`${method} ${path}${url.search}`')
 STUB = STUB.replace("if(path === '/api/rankings') return jsonResponse(rankings);", '''if(path === '/api/seasons')return jsonResponse([
       {season_id:'fall',name:window.__seasonName,status:'active',start_date:'2026-09-01',end_exclusive:'2027-04-01'},
       {season_id:'summer',name:'Summer',status:'archived',start_date:'2026-04-01',end_exclusive:'2026-09-01'}]);
+    if(path === '/api/club-tournaments/rankings') {
+      await new Promise(r=>setTimeout(r,window.__clubDelay));
+      return jsonResponse([{user_id:101,player_name:'Club Fixture',total_prizes:123,wins:1,itm:2}]);
+    }
     if(path === '/api/home/core') return jsonResponse({rankings,schedules:[],announcements:[],tables});
     if(path === '/api/rankings') {
       const points=url.searchParams.get('season')==='summer'?7:url.searchParams.has('month')?3:window.__points;
@@ -90,6 +94,28 @@ try{
  assert($('#jjV1243RankingSummary').textContent.includes('Renamed'),'summary uses active season label');
  assert(document.documentElement.scrollWidth<=innerWidth+2,'no horizontal overflow');
  const rect=$('#rankSearch').getBoundingClientRect();assert(rect.width>50&&rect.right<=innerWidth+2,'search visible');
+ // Verify a pending official response cannot repaint after switching to club,
+ // and returning to official does not start archive requests.
+ window.__rankDelay=180;window.__points=60;
+ $('[data-jj-v1243-retry="ranking"]').click();await sleep(10);
+ const lastOfficial=$('#rankBody').innerHTML;
+ window.__jjRequests=[];$('#jjClubTournamentTab').click();
+ await wait(()=>$('#jjClubRanking').textContent.includes('Club Fixture'),'club default');
+ assert($('#jjOfficialRankingPanel').hidden,'official pane hidden');
+ assert(!window.__jjRequests.some(x=>x.includes('/api/rankings?')),'no official GET from club entry');
+ await sleep(220);
+ assert($('#rankBody').innerHTML===lastOfficial,'old official response painted in club');
+ // Simulate the visibility listener without changing browser state.
+ document.dispatchEvent(new Event('visibilitychange'));await sleep(30);
+ assert(!window.__jjRequests.some(x=>x.includes('/api/rankings?')),'official visibility refresh in club');
+ window.__clubDelay=180;$('#jjClubRefresh').click();
+ await wait(()=>window.__jjRequests.filter(x=>x.includes('/api/club-tournaments/rankings')).length>=2,'pending club request');
+ window.__rankDelay=0;window.__points=70;window.__jjRequests=[];
+ $('#jjOfficialRankingTab').click();await wait(()=>points()==='70','return official');
+ await sleep(220);
+ assert($('#clubTournamentsView').hidden&&!$('#jjClubRanking').textContent,'stale club response painted after return');
+ assert(!window.__jjRequests.some(x=>x.includes('/api/club-tournaments')),'archive GET from official scope');
+ report.scopeIsolation=true;
  report.viewport=innerWidth;report.ok=true;
 }catch(e){report.error=e.stack;report.requests=window.__jjRequests}
 document.body.insertAdjacentHTML('beforeend','<pre id="readResult" data-reads-ok="'+(report.ok?'1':'0')+'"></pre>');
