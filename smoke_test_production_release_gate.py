@@ -44,6 +44,7 @@ def main() -> None:
             "smoke_test_runtime_builder_snapshot.py",
             "smoke_test_runtime_performance.py",
             "smoke_test_read_efficiency.py",
+            "smoke_test_mda_foundation.py",
             "smoke_test_runtime_observability.py",
             "smoke_test_connection_diagnostics.py",
             "smoke_test_rake_integrity_runtime_audit.py",
